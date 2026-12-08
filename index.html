@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may load only its own files and may not connect anywhere.
+     Your plan never leaves this browser unless you save a backup file. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>IB1T drawdown</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b5d57'/%3E%3Cpath d='M6 24h5v-5h5v-5h5v-5h5' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="lock" class="lock" hidden>
+  <div class="card stack">
+    <p class="eyebrow">IB1T drawdown</p>
+    <h1>Your plan is locked</h1>
+    <p class="small muted">It is saved in this browser, encrypted with your passphrase. Nobody can read it without the passphrase.</p>
+    <form id="lock-form" class="stack" autocomplete="off">
+      <div class="field"><label for="lock-pass">Passphrase</label><input id="lock-pass" type="password" autocomplete="current-password" required></div>
+      <p class="err" id="lock-err" hidden></p>
+      <div class="row"><button class="primary" type="submit">Unlock</button></div>
+    </form>
+    <details class="small">
+      <summary>Forgotten the passphrase?</summary>
+      <div class="stack">
+        <p class="muted">It cannot be recovered. You can restore an earlier backup file, or erase the locked plan from this browser and start again.</p>
+        <div class="row"><button type="button" class="danger" id="lock-wipe">Erase the locked plan</button></div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">
+        <p class="eyebrow" id="hd-eyebrow">SIPP drawdown</p>
+        <h1 id="hd-title">IB1T drawdown</h1>
+        <div class="top-meta" id="hd-meta"></div>
+      </div>
+      <div class="top-tools">
+        <button type="button" class="icon" id="btn-theme" title="Switch between light, dark and automatic">Theme: auto</button>
+        <button type="button" class="icon" id="btn-lock" hidden title="Lock now">Lock</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Sections" id="tabs"></nav>
+
+    <main id="panels">
+      <section role="tabpanel" id="tab-overview" aria-labelledby="t-overview"></section>
+      <section role="tabpanel" id="tab-decision" aria-labelledby="t-decision" hidden></section>
+      <section role="tabpanel" id="tab-history" aria-labelledby="t-history" hidden></section>
+      <section role="tabpanel" id="tab-whatif" aria-labelledby="t-whatif" hidden></section>
+      <section role="tabpanel" id="tab-plan" aria-labelledby="t-plan" hidden></section>
+      <section role="tabpanel" id="tab-data" aria-labelledby="t-data" hidden></section>
+      <section role="tabpanel" id="tab-rules" aria-labelledby="t-rules" hidden></section>
+    </main>
+
+    <footer class="foot">
+      <span id="ft-store"></span>
+      <span id="ft-prices"></span>
+      <span>A calculator for your own rules. It gives no advice and places no orders.</span>
+    </footer>
+  </div>
+</div>
+
+<dialog id="dlg"><form method="dialog" class="stack" id="dlg-form"></form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="file-in" accept=".json,application/json" hidden>
+
+<script src="engine.js"></script>
+<script src="storage.js"></script>
+<script src="data/prices.js"></script>
+<script src="data/model-params.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

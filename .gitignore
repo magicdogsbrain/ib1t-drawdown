@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------
+# Personal plan numbers, scenarios and decisions. Never commit.
+# The dashboard keeps all of these in the browser. These files only
+# exist when you run the command-line scripts on your own machine.
+# ---------------------------------------------------------------
+config.json
+config.local.json
+overrides.json
+what-if*.json
+what-if*.md
+scenario*.json
+scenarios/
+DECISION.md
+decisions/
+*.backup.json
+ib1t-backup*.json
+ib1t-*.backup
+*.local.*
+private/
+
+# ---------------------------------------------------------------
+# Claude session memory and settings. These hold personal numbers.
+# ---------------------------------------------------------------
+CLAUDE.md
+CLAUDE.local.md
+**/CLAUDE.md
+.claude/
+memory/
+*.jsonl
+
+# ---------------------------------------------------------------
+# Tooling and OS noise
+# ---------------------------------------------------------------
+node_modules/
+.DS_Store
+*.zip
+.env
+.env.*
+
+# Price-model stress results (use your numbers)
+stress*.md
+stress*.html
+stress*.json
+
+# Price-model fits on part of the history (regenerate with model/fit.mjs --to)
+model/params-to-*.json
+
+# The model's default inputs are public; your own go in model/scenarios.local.json (ignored above)
+!model/scenarios.json

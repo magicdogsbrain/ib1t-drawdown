@@ -1,0 +1,36 @@
+name: Update prices
+
+# Weekdays after the London close. Fetches public IB1T prices and commits
+# data/prices.json and data/prices.js. Nothing personal is read or written.
+on:
+  schedule:
+    - cron: "20 17 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tests
+        run: node --test
+      - name: Fetch prices
+        run: node scripts/fetch-prices.mjs
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices.json data/prices.js
+          if git diff --cached --quiet; then echo "No price changes."; exit 0; fi
+          git commit -m "Prices to $(node -p 'require("./data/prices.json").last')"
+          git push

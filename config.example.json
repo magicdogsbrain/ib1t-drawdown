@@ -1,0 +1,18 @@
+{
+  "_readme": "Example only. Copy to config.json (gitignored) for the command-line scripts. The dashboard keeps your real numbers in your browser, not here.",
+  "ticker": "IB1T",
+  "assetName": "iShares Bitcoin ETP",
+  "cashName": "CSH2",
+  "monthlyAmount": 1000,
+  "entryPrice": 4.00,
+  "entryDate": null,
+  "firstMonth": null,
+  "sharesHeld": null,
+  "cashStart": null,
+  "cashCap": null,
+  "monthlyGrowthPct": 3,
+  "cashYieldPct": 4,
+  "phase1Months": 24,
+  "phase2Months": 6,
+  "rungs": 5
+}

@@ -1,0 +1,4 @@
+{
+  "_readme": "Example only. Copy to overrides.json (gitignored). One entry per judged month, keyed YYYY-MM. Every field is optional: high and close replace the feed, csh is your real CSH2 balance before the month's action, fills is how many rungs really filled, confirmedAt marks the decision as done.",
+  "2027-01": { "high": 4.1200, "close": 4.0500, "csh": 5050.00, "fills": 1, "confirmedAt": "2027-01-01T09:00:00Z", "note": "Rung 1 filled at 09:14" }
+}

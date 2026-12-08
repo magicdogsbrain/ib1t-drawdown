@@ -1,0 +1,27 @@
+{
+ "_readme": "Inputs for model/stress.mjs. Every input is explained in docs/price-model.md. Copy to model/scenarios.local.json (gitignored) to change any of them for yourself; the local file overrides this one field by field. Each scenario combines parts: tight, crash, rescue, ai, cycle.",
+ "paths": 2000,
+ "seed": 1,
+ "start": null,
+ "startBtcUsd": null,
+ "trend": "slowing",
+ "slowingPerCycle": 1.1,
+ "halfLifeMonths": null,
+ "volScale": 1,
+ "blockDays": 20,
+ "fx": "random",
+ "londonWick": null,
+ "cycle": { "followMonths": 6, "nextTop": null, "topMultiple": null, "lowMultiple": null, "topShrink": null, "sizeSd": 0.3, "lowSd": 0.15, "timingSdDays": 60 },
+ "scenarios": [
+  { "key": "A", "name": "Tight for longer", "weight": 0.2,
+    "parts": { "tight": { "months": 18, "multiple": 0.5 } } },
+  { "key": "B", "name": "Fed breaks something, then rescue", "weight": 0.2,
+    "parts": { "tight": { "months": 18, "multiple": 0.5 }, "crash": { "fall": 0.4, "fromMonth": 3, "toMonth": 18 }, "rescue": { "months": 18, "multiple": 1.5 } } },
+  { "key": "C", "name": "AI disinflation, gradual easing", "weight": 0.2,
+    "parts": { "ai": {} } },
+  { "key": "D", "name": "Old 4-year cycle holds", "weight": 0.2,
+    "parts": { "cycle": {} } },
+  { "key": "E", "name": "All of them, in turn", "weight": 0.2,
+    "parts": { "tight": { "months": 18, "multiple": 0.5 }, "crash": { "fall": 0.4, "fromMonth": 3, "toMonth": 18 }, "rescue": { "months": 18, "multiple": 1.5 }, "ai": {}, "cycle": {} } }
+ ]
+}
