@@ -379,7 +379,7 @@
     h.push('<span>Rung 1 limit</span><span class="num">' + F.px(r1.price) + "</span>");
     h.push('<span>Last close, ' + esc(E.niceDate(s.stats.last)) + '</span><span class="num">' + F.px(s.stats.close) + "</span></div>");
     var gap = (r1.price / Math.max(hi, 1e-9) - 1) * 100;
-    h.push('<div class="stack"><p class="small">' + (reached ? "<strong>Rung 1 reached" + (reached > 1 ? ", and " + (reached - 1) + " more" : "") + ".</strong> Check your account for the fill." : "The high so far is " + F.one(Math.abs(gap)) + "% below rung 1. The price needs to rise " + F.one(s.gapPct) + "% from the last close to reach it.") + "</p>" + bar(reached ? 100 : (hi / r1.price) * 100, reached ? "good" : "") + "</div>");
+    h.push('<div class="stack"><p class="small">' + (reached ? "<strong>Rung 1 reached" + (reached > 1 ? ", and " + (reached - 1) + " more" : "") + ".</strong> Check your account for the fill." : (hi > 0 ? "The high so far is " + F.one(Math.abs(gap)) + "% below rung 1. " : "No trading has counted since you bought yet. ") + "The price needs to rise " + F.one(s.gapPct) + "% from the last close to reach it.") + "</p>" + bar(reached ? 100 : (Math.max(hi, 0) / r1.price) * 100, reached ? "good" : "") + "</div>");
     h.push("</section>");
     return h.join("").replace("", "");
   }
