@@ -12,7 +12,7 @@
 // Real quotes always win. A day worked out from bitcoin is listed in
 // "derived" and is replaced when a real quote for it arrives.
 //
-//   node scripts/fetch-prices.mjs                  last few weeks
+//   node scripts/fetch-prices.mjs                  last few weeks (2 years if the file holds less)
 //   node scripts/fetch-prices.mjs --from 2026-11-01 work out from this date
 //   node scripts/fetch-prices.mjs --range 5d       shorter Yahoo window
 //   node scripts/fetch-prices.mjs --no-yahoo       bitcoin source only
@@ -31,6 +31,7 @@ const JSON_PATH = join(ROOT, "data", "prices.json");
 const JS_PATH = join(ROOT, "data", "prices.js");
 const SYMBOL = "IB1T.L";
 const DAY = 864e5;
+const HISTORY_DAYS = 731; // about 2 years
 
 function arg(name, def) { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : def; }
 
@@ -178,8 +179,15 @@ async function main() {
   const allReal = E.mergeRows(oldReal, real);
   const realDates = new Set(allReal.map(r => r.d));
 
+  // Normally only recent weeks are worked out. While the file holds less than
+  // HISTORY_DAYS of history (Yahoo refusing the 2-year request), reach back
+  // that far, so the dashboard always has about 2 years to work from.
   const lastKnown = old.rows?.at(-1)?.d;
-  const from = arg("--from") || isoDay(Math.min(now - 30 * DAY, lastKnown ? Date.parse(lastKnown) - 10 * DAY : now));
+  const earliest = [allReal[0]?.d, old.rows?.[0]?.d].filter(Boolean).sort()[0];
+  const want = isoDay(now - HISTORY_DAYS * DAY);
+  const backfill = !earliest || earliest > isoDay(Date.parse(want) + 7 * DAY);
+  const from = arg("--from") || (backfill ? want : isoDay(Math.min(now - 30 * DAY, lastKnown ? Date.parse(lastKnown) - 10 * DAY : now)));
+  if (backfill && !arg("--from")) console.log(`History starts ${earliest || "nowhere"}: working out days back to ${want} from bitcoin.`);
   let derived = [], btcFrom = "", cal = old.btcPerShare || null;
   try {
     const { sessions, from: src } = await btcSessions(Date.parse(from), now);
