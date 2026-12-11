@@ -153,6 +153,16 @@ async function btcSessions(fromMs, toMs) {
   return { sessions: londonSessions(c, hol), from: "Coinbase" };
 }
 
+// A day's London session counts only once it has closed (16:30 plus a few
+// minutes for the closing auction). Before then today's row would be a part
+// day: a run at 08:35 once saved half an hour of trading as a whole day.
+export function londonCutoff(nowMs) {
+  const p = Object.fromEntries(LDN.formatToParts(new Date(nowMs)).map(x => [x.type, x.value]));
+  const today = `${p.year}-${p.month}-${p.day}`, min = +p.hour * 60 + +p.minute;
+  return { today, closed: min >= CLOSE_MIN + 5 };
+}
+export function finishedOnly(rows, cut) { return rows.filter(r => r.d < cut.today || (r.d === cut.today && cut.closed)); }
+
 /* ---------------- Write ---------------- */
 
 async function write(data) {
@@ -176,7 +186,9 @@ async function main() {
     try { const p = parseChart(await fetchYahoo(arg("--range", "2y"))); real = p.rows; yahooNote = `${real.length} days`; }
     catch (e) { yahooNote = "failed: " + e.message; console.warn("Yahoo " + yahooNote + ". Using bitcoin prices instead."); }
   }
-  const allReal = E.mergeRows(oldReal, real);
+  const cut = londonCutoff(now);
+  real = finishedOnly(real, cut);
+  const allReal = finishedOnly(E.mergeRows(oldReal, real), cut);
   const realDates = new Set(allReal.map(r => r.d));
 
   // Normally only recent weeks are worked out. While the file holds less than
@@ -194,13 +206,14 @@ async function main() {
     btcFrom = src;
     cal = calibrate(allReal, sessions, cal);
     if (!cal) throw new Error("no bitcoin-per-share figure yet: needs 3 days of real IB1T prices to calibrate");
-    derived = derivedRows(sessions, cal).filter(r => !realDates.has(r.d));
+    derived = finishedOnly(derivedRows(sessions, cal), cut).filter(r => !realDates.has(r.d));
   } catch (e) {
     if (!real.length) throw new Error(`Yahoo ${yahooNote}; bitcoin source failed: ${e.message}`);
     console.warn("Bitcoin source failed: " + e.message);
   }
 
   const derivedDates = new Set([...oldDerived, ...derived.map(r => r.d)].filter(d => !realDates.has(d)));
+  for (const d of [...derivedDates]) if (!finishedOnly([{ d }], cut).length) derivedDates.delete(d);
   const keepOldDerived = (old.rows || []).filter(r => oldDerived.has(r.d) && derivedDates.has(r.d));
   const merged = E.mergeRows(E.mergeRows(keepOldDerived, derived), allReal);
   const data = {
