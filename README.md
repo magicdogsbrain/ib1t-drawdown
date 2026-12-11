@@ -12,7 +12,7 @@ It works out each monthly decision under the plan's rules, gives the order ticke
 - The page cannot connect anywhere. `index.html` sets a Content Security Policy with `connect-src 'none'`, loads no outside fonts, scripts or analytics, and sends no referrer.
 - Anyone else who opens the same site gets their own empty dashboard. They cannot see yours.
 - You can encrypt what is stored with a passphrase (AES-GCM, key derived with PBKDF2-SHA256, 310,000 rounds). The passphrase is kept in memory only. The dashboard locks after 15 minutes without use.
-- **Backups:** "Your data" saves everything as one file, encrypted with a passphrase if you give one. Restore it in any browser to carry on. The browser can clear site data, so keep a backup.
+- **Backups:** Settings → "Your data and privacy" saves everything as one file, encrypted with a passphrase if you give one. Restore it in any browser to carry on. The browser can clear site data, so keep a backup.
 - Personal files for the command-line scripts (`config.json`, `overrides.json`, `what-if*`, `DECISION.md`, backups) and Claude session files (`CLAUDE.md`, `.claude/`) are in `.gitignore`.
 
 One caveat: every GitHub Pages site under `<user>.github.io` shares one browser origin, so another Pages site of the same account could read this one's storage. Setting a passphrase covers that. So does a custom domain.
@@ -20,11 +20,11 @@ One caveat: every GitHub Pages site under `<user>.github.io` shares one browser 
 ## Using the dashboard
 
 1. Open the site. First time: **Enter my plan**, giving at least the monthly amount and entry price. Shares and the cash buffer are sized for you unless you enter them.
-2. Before you buy, the Overview shows the money needed, your own entry conditions as a checklist, and the starting ticket.
-3. On the day you buy, enter the date, real price, shares and cash under **Plan settings**.
-4. On the 1st of each month the **Decision** tab shows the action, the pot state and the new ticket. The prices come from the price file. Check which orders really filled, enter your real CSH2 balance if you like, tick off the checklist, then **Confirm**. Confirming locks the figures, so later price corrections or setting changes do not rewrite what you did.
+2. The **Dashboard** shows where you are (set your plan, buy, place your sell orders, monthly decisions). Before you buy it shows what to buy, sized at the latest price: the IB1T shares, the CSH2 amount and the total, with your own entry conditions as a checklist and the first sell orders.
+3. On the day you buy, record the date, real price, shares and cash in the form on the Dashboard. It then shows the sell orders to place. Until the first decision is confirmed you can clear the purchase.
+4. On the 1st of each month **This month** shows the action, the pot state and the new ticket. The prices come from the price file. Check which orders really filled, enter your real CSH2 balance if you like, tick off the checklist, then **Confirm**. Confirming locks the figures, so later price corrections or setting changes do not rewrite what you did.
 5. **What-if** simulates thousands of history-shaped bitcoin price paths around a power-law trend, under a story you build from five parts (tight money, a crash, a rescue, AI disinflation, the 4-year cycle) in any mix, and shows how often your rules pay every month. A slider then shows, for any certainty you choose, how much less to take, how much more CSH2 to hold, or how gentle a ladder step would get you there. It also runs steady price paths, works out the break-even monthly rise, and compares saved alternative plans.
-6. **History** lists every decision and an activity log.
+6. **History** lists every decision and an activity log. **Settings** holds the plan and your data: passphrase, backup, restore and erase. **How it works** explains the rules.
 
 ## The rules
 

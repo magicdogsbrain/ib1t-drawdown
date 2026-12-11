@@ -16,13 +16,12 @@
   var idleTimer = null, IDLE_MS = 15 * 60 * 1000;
 
   var TABS = [
-    { id: "overview", label: "Overview" },
-    { id: "decision", label: "Decision" },
+    { id: "overview", label: "Dashboard" },
+    { id: "decision", label: "This month" },
     { id: "history", label: "History" },
     { id: "whatif", label: "What-if" },
-    { id: "plan", label: "Plan settings" },
-    { id: "data", label: "Your data" },
-    { id: "rules", label: "Rules" }
+    { id: "plan", label: "Settings" },
+    { id: "rules", label: "How it works" }
   ];
 
   /* ------------------------------------------------------------------ */
@@ -129,7 +128,7 @@
     if (Array.isArray(raw.scenarios)) s.scenarios = raw.scenarios.slice(0, 30).filter(function (x) { return x && typeof x.name === "string"; }).map(function (x, i) { return { id: String(x.id || "s" + i).slice(0, 20), name: x.name.slice(0, 60), config: E.cleanConfig(x.config), createdAt: String(x.createdAt || "") }; });
     if (Array.isArray(raw.log)) s.log = raw.log.slice(0, 300).filter(function (l) { return l && typeof l.text === "string"; }).map(function (l) { return { at: String(l.at || ""), text: l.text.slice(0, 300) }; });
     var u = raw.ui || {};
-    s.ui.tab = TABS.some(function (t) { return t.id === u.tab; }) ? u.tab : "overview";
+    s.ui.tab = u.tab === "data" ? "plan" : TABS.some(function (t) { return t.id === u.tab; }) ? u.tab : "overview";
     s.ui.viewKey = E.isYM(u.viewKey) ? u.viewKey : null;
     ["lastVisit", "prevVisit", "lastExport"].forEach(function (k) { if (typeof u[k] === "string") s.ui[k] = u[k]; });
     s.ui.changes = Math.max(0, Math.round(Number(u.changes) || 0));
@@ -206,7 +205,7 @@
 
   function itemOf(k) { return V.res.items[k - 1]; }
   function recByKey(key) { var out = null; V.res.recs.forEach(function (r) { if (E.monthKey(V.cfg, r.k) === key) out = r; }); return out; }
-  // Which decision the Decision tab shows: chosen, else the earliest unconfirmed, else the latest.
+  // Which decision the This month tab shows: chosen, else the earliest unconfirmed, else the latest.
   function viewRec() {
     var r = S.ui.viewKey ? recByKey(S.ui.viewKey) : null;
     if (r) return r;
@@ -222,7 +221,7 @@
     V = compute();
     renderHeader(); renderTabs();
     var tab = S.ui.tab;
-    ({ overview: renderOverview, decision: renderDecision, history: renderHistory, whatif: renderWhatIf, plan: renderPlan, data: renderData, rules: renderRules })[tab]();
+    ({ overview: renderOverview, decision: renderDecision, history: renderHistory, whatif: renderWhatIf, plan: renderPlan, rules: renderRules })[tab]();
     TABS.forEach(function (t) { $("tab-" + t.id).hidden = t.id !== tab; });
     applyBars($("tab-" + tab));
     renderFooter();
@@ -247,7 +246,7 @@
   }
 
   function renderTabs() {
-    var dots = { decision: V.ready && V.unconfirmed && V.unconfirmed.length > 0, data: backupDue() };
+    var dots = { decision: V.ready && V.unconfirmed && V.unconfirmed.length > 0, plan: backupDue() };
     $("tabs").innerHTML = TABS.map(function (t) {
       return '<button type="button" role="tab" id="t-' + t.id + '" aria-controls="tab-' + t.id + '" aria-selected="' + (S.ui.tab === t.id) + '" data-tab="' + t.id + '">' + esc(t.label) + (dots[t.id] ? '<span class="dot" aria-label="needs attention"></span>' : "") + "</button>";
     }).join("");
@@ -261,9 +260,9 @@
 
   function renderFooter() {
     var enc = store.isEncrypted();
-    $("ft-store").textContent = S.setupDone ? "Saved in this browser only" + (enc ? ", encrypted with your passphrase." : ". Not encrypted: set a passphrase under Your data if others use this computer.") : "Nothing saved yet.";
+    $("ft-store").textContent = S.setupDone ? "Saved in this browser only" + (enc ? ", encrypted with your passphrase." : ". Not encrypted: set a passphrase under Settings if others use this computer.") : "Nothing saved yet.";
     var last = prices.rows[prices.rows.length - 1];
-    $("ft-prices").textContent = last ? "Prices: " + (prices.source || "daily feed") + ", " + prices.rows.length + " trading days to " + E.niceDate(last.d) + ", fetched " + E.niceDate(prices.fetched) + "." : "Prices: none loaded. Enter each month's high and close by hand on the Decision tab.";
+    $("ft-prices").textContent = last ? "Prices: " + (prices.source || "daily feed") + ", " + prices.rows.length + " trading days to " + E.niceDate(last.d) + ", fetched " + E.niceDate(prices.fetched) + "." : "Prices: none loaded. Enter each month's high and close by hand on the This month tab.";
   }
 
   /* ---------------- Overview ---------------- */
@@ -289,16 +288,21 @@
   function renderOverview() {
     var h = [];
     h.push(welcomeBanner());
-    if (!S.setupDone || !V.ready) { $("tab-overview").innerHTML = '<div class="stack">' + h.join("") + setupCard() + "</div>"; return; }
+    if (!S.setupDone || !V.ready) { $("tab-overview").innerHTML = '<div class="stack">' + h.join("") + stepperHTML(1) + setupCard() + "</div>"; return; }
     var cfg = V.cfg, st = V.st;
-    if (backupDue()) h.push(note("warn", "You have made " + S.ui.changes + " changes since your last backup" + (S.ui.lastExport ? " on " + esc(when(S.ui.lastExport)) : "") + ". Browser data can be lost if the browser is cleared. " + '<button type="button" class="link" data-act="go" data-tab="data">Save a backup</button>'));
+    if (!V.bought) { $("tab-overview").innerHTML = '<div class="stack">' + h.join("") + stepperHTML(2) + startHTML() + "</div>"; wireChart(); return; }
+    var anyConfirmed = V.res.items.some(function (it) { return it.confirmed; });
+    h.push(stepperHTML(anyConfirmed ? 4 : 3));
+    if (backupDue()) h.push(note("warn", "You have made " + S.ui.changes + " changes since your last backup" + (S.ui.lastExport ? " on " + esc(when(S.ui.lastExport)) : "") + ". Browser data can be lost if the browser is cleared. " + '<button type="button" class="link" data-act="go" data-tab="plan" data-focus="your-data">Save a backup</button>'));
     h.push('<div class="stack">');
-    h.push(nextStepCard());
+    var justBought = !anyConfirmed && !V.unconfirmed.length && !V.res.pending && !V.res.done;
+    h.push(justBought ? placeOrdersHero() : nextStepCard());
     h.push(tilesHTML());
     h.push('<div class="grid two"><div class="col">');
     h.push(chartCard());
     h.push('</div><div class="col">');
     if (V.bought && V.soFar && !V.res.done) h.push(soFarCard());
+    if (!V.res.done && !justBought) h.push(ordersCard(anyConfirmed));
     h.push(outlookCard());
     h.push(recentCard());
     h.push("</div></div></div>");
@@ -311,6 +315,120 @@
       '<p>This dashboard works out each monthly decision under your ladder rules, keeps your history, and remembers where you left off.</p>' +
       note("info", "<strong>Private by design.</strong> Everything you enter is kept in this browser only. The page is not allowed to connect to the internet, so nothing is sent anywhere. You can save a backup file to move it to another browser.") +
       '<div class="row"><button type="button" class="primary" data-act="go" data-tab="plan">Enter my plan</button><button type="button" data-act="import">Restore a backup or config.json</button></div></section>';
+  }
+
+  /* ---------------- Dashboard: where you are, what to buy, how to start ---------------- */
+
+  var STAGES = ["Set your plan", "Buy", "Place your sell orders", "Monthly decisions"];
+  function stepperHTML(cur) {
+    return '<ol class="stepper" aria-label="Where you are">' + STAGES.map(function (t, i) {
+      var n = i + 1, cls = n < cur ? "done" : n === cur ? "now" : "";
+      return '<li class="' + cls + '"' + (n === cur ? ' aria-current="step"' : "") + '><span class="n">' + (n < cur ? "✓" : n) + "</span><span>" + esc(t) + "</span></li>";
+    }).join("") + "</ol>";
+  }
+
+  // The plan sized as if bought today at the latest close. Before buying, the
+  // share count follows the price; the pound amount hardly changes.
+  function todayPlan() {
+    var last = prices.rows[prices.rows.length - 1];
+    var over = { entryDate: V.today, firstMonth: null };
+    var atToday = !!last && !(S.config.sharesHeld > 0);
+    if (atToday) over.entryPrice = last.c;
+    var c = E.cleanConfig(Object.assign({}, S.config, over));
+    if (E.configProblems(c).length) return null;
+    return { cfg: E.fromConfig(c), last: last, atToday: atToday };
+  }
+
+  function bigTile(k, v, s, cls) { return '<div class="big ' + (cls || "") + '"><span class="k">' + esc(k) + '</span><span class="v">' + v + '</span><span class="s">' + s + "</span></div>"; }
+
+  function startHTML() {
+    var tp = todayPlan(), cfg = tp ? tp.cfg : V.cfg, T = cfg.ticker, C = cfg.cashName, tot = E.total(cfg);
+    var ib = cfg.shares0 * cfg.p0, all = ib + cfg.csh0, lad = E.ladder(cfg, E.init(cfg), 1);
+    var priceWhy = tp && tp.atToday ? "at " + F.px(cfg.p0) + ", the close on " + esc(E.niceDate(tp.last.d)) : "at your entry price of " + F.px(cfg.p0);
+    var trig = S.triggers, met = trig.filter(function (x) { return x.done; }).length;
+    var h = ['<div class="grid two"><div class="col">'];
+    h.push('<section class="card hero stack"><p class="kicker">What you need to buy</p><h2>' + F.gbp0(all) + " in total</h2>");
+    h.push('<div class="bigs">' +
+      bigTile(T, F.int(cfg.shares0) + " shares", "about " + F.gbp0(ib) + " " + priceWhy) +
+      bigTile(C, F.gbp0(cfg.csh0), "your cash buffer. It pays the months the ladder misses, then the last " + cfg.n2) +
+      bigTile("It pays", F.gbp0(cfg.W) + " a month", tot + " payments, " + esc(E.decisionDate(cfg, 1)) + " to " + esc(E.decisionDate(cfg, tot)) + " if you buy today", "plain") + "</div>");
+    h.push('<p class="small muted">The number of ' + esc(T) + " shares follows the price on the day you buy, but the pound amount hardly changes. These figures update with each day's price.</p></section>");
+    h.push('<section class="card stack"><h2>How to start</h2><ol class="steps">');
+    h.push('<li class="done"><strong>Your plan is set.</strong> ' + F.gbp0(cfg.W) + " a month for " + tot + " months: " + cfg.n1 + " months selling " + esc(T) + " up a ladder that rises " + cfg.g + "% a month, then " + cfg.n2 + " months paid from " + esc(C) + '. <button type="button" class="link" data-act="go" data-tab="plan">Change</button></li>');
+    h.push('<li class="' + (trig.length && met === trig.length ? "done" : "") + '"><strong>Wait for your signal to buy.</strong> ' + (trig.length ? met + " of " + trig.length + " of your conditions met." : "Add any conditions you want met first, or skip this step.") +
+      '<details class="small"' + (trig.length ? "" : " open") + "><summary>Your conditions</summary>" + triggersHTML() + "</details></li>");
+    h.push("<li><strong>Buy in your SIPP:</strong> " + F.int(cfg.shares0) + " " + esc(T) + " shares and " + F.gbp0(cfg.csh0) + " of " + esc(C) + ".</li>");
+    h.push("<li><strong>Record what you bought,</strong> using your real fill price and share count." + buyFormHTML(cfg) + "</li>");
+    h.push("<li><strong>Place your " + lad.length + " " + esc(T) + " sell orders</strong> straight after buying. Once you have recorded the purchase, the dashboard works them out again from your real price.</li>");
+    h.push("<li><strong>On the 1st of each month,</strong> open <em>This month</em>. It says where the " + F.gbp0(cfg.W) + " comes from and which orders to place next.</li>");
+    h.push("</ol></section>");
+    h.push('</div><div class="col">');
+    h.push('<section class="card"><div class="card-h"><h2>Your first sell orders</h2><span class="small muted">' + (tp && tp.atToday ? "if bought at today's price" : "at your entry price") + "</span></div>" + ticketHTML(cfg, 1, lad) + "</section>");
+    h.push(sureCard());
+    h.push(chartCard(cfg));
+    h.push("</div></div>");
+    return h.join("");
+  }
+
+  function buyFormHTML(cfg) {
+    function fld(id, label, val, type) { return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + (type || "text") + '"' + (type ? "" : ' inputmode="decimal"') + ' value="' + esc(val) + '" autocomplete="off"></div>'; }
+    return '<div class="buyform"><div class="form-grid">' +
+      fld("buy-date", "Date bought", V.today, "date") +
+      fld("buy-price", "Price paid a share (£)", cfg.p0.toFixed(4)) +
+      fld("buy-shares", esc(cfg.ticker) + " shares bought", String(cfg.shares0)) +
+      fld("buy-cash", esc(cfg.cashName) + " bought (£)", String(Math.round(cfg.csh0))) +
+      '</div><p class="err" id="buy-err" hidden></p><div class="row"><button type="button" class="primary" data-act="buy-save">Save my purchase</button><span class="small muted">This starts the plan. You can undo it until you confirm the first decision.</span></div></div>';
+  }
+
+  function saveBuy() {
+    var err = $("buy-err");
+    function fail(t) { err.textContent = t; err.hidden = false; }
+    var d = $("buy-date").value, p = numIn($("buy-price").value), n = numIn($("buy-shares").value), c = numIn($("buy-cash").value);
+    var T = S.config.ticker || "IB1T", C = S.config.cashName || "cash";
+    if (!E.isYMD(d)) return fail("Enter the date you bought.");
+    if (d > V.today) return fail("The date is in the future.");
+    if (!(p > 0)) return fail("Enter the price you paid a share, for example 4.1234.");
+    if (!(n > 0) || Math.round(n) !== n) return fail("Enter the number of shares bought, as a whole number.");
+    if (!(c >= 0)) return fail("Enter the amount of " + C + " bought, in pounds.");
+    var conf = E.cleanConfig(Object.assign({}, S.config, { entryDate: d, entryPrice: p, sharesHeld: n, cashStart: c, firstMonth: null }));
+    var probs = E.configProblems(conf);
+    if (probs.length) return fail(probs.join(" "));
+    S.config = conf; session.draft = null;
+    commit("Recorded the purchase on " + E.niceDate(d) + ": " + F.int(n) + " " + T + " at " + F.px(p) + " and " + F.gbp0(c) + " of " + C + ".");
+    window.scrollTo(0, 0); toast("Purchase saved. Now place your sell orders.");
+  }
+
+  function undoBuy() {
+    S.config = E.cleanConfig(Object.assign({}, S.config, { entryDate: null, firstMonth: null, sharesHeld: null }));
+    Object.keys(S.months).forEach(function (k) { if (!S.months[k].confirmedAt) delete S.months[k]; });
+    commit("Cleared the purchase: back to not bought.");
+  }
+
+  function sureCard() {
+    var sim = S.ui.sim, r = sim && sim.last, s = r && r.summary;
+    var h = ['<section class="card"><div class="card-h"><h2>How likely is it to pay out?</h2><button type="button" class="link" data-act="go" data-tab="whatif">Test it</button></div>'];
+    if (s && s.paths) h.push('<p class="small">Your last test (' + esc(r.name) + ") paid all the months in <strong>" + pc(s.okShare) + "</strong> of " + F.int(s.paths) + " possible bitcoin price paths.</p>" + bar(s.okShare * 100, s.okShare >= 0.8 ? "good" : s.okShare >= 0.6 ? "" : "warn"));
+    else h.push('<p class="small">Run your plan through thousands of possible bitcoin price paths, and see what it would take to be 80% sure.</p>');
+    h.push("</section>");
+    return h.join("");
+  }
+
+  function placeOrdersHero() {
+    var cfg = V.cfg, k = V.st.m + 1, lad = V.res.ladder;
+    return '<section class="card hero stack"><p class="kicker">Do this now</p><h2>Place your ' + lad.length + " " + esc(cfg.ticker) + " sell orders</h2>" +
+      "<p>Then there is nothing to do until <strong>" + esc(E.niceDate(V.nextDue)) + "</strong>, when <em>This month</em> works out the first decision. " +
+      "Bought " + esc(E.niceDate(cfg.entryDate)) + ": " + F.int(cfg.shares0) + " " + esc(cfg.ticker) + " at " + F.px(cfg.p0) + " and " + F.gbp0(cfg.csh0) + " of " + esc(cfg.cashName) + ".</p>" +
+      ticketHTML(cfg, k, lad) +
+      '<p class="tiny muted">Not bought after all? <button type="button" class="link" data-act="buy-undo">Clear the purchase</button></p></section>';
+  }
+
+  function ordersCard(anyConfirmed) {
+    var cfg = V.cfg, k = V.st.m + 1, lad = V.res.ladder;
+    var h = ['<section class="card"><div class="card-h"><h2>Sell orders to have in place</h2><button type="button" class="link" data-act="go" data-tab="decision">This month</button></div>'];
+    h.push(ticketHTML(cfg, k, lad));
+    if (!anyConfirmed) h.push('<p class="tiny muted">Not bought after all? <button type="button" class="link" data-act="buy-undo">Clear the purchase</button></p>');
+    h.push("</section>");
+    return h.join("");
   }
 
   function nextStepCard() {
@@ -412,8 +530,8 @@
   /* ---------------- Chart: price against the ladder ---------------- */
 
   var chartModel = null;
-  function chartCard() {
-    var cfg = V.cfg, rows = prices.rows;
+  function chartCard(cfgIn) {
+    var cfg = cfgIn || V.cfg, rows = prices.rows;
     if (!rows.length) return '<section class="card"><h2>Price against the ladder</h2><p class="small muted">No prices loaded.</p></section>';
     var W = 720, H = 300, m = { l: 52, r: 16, t: 12, b: 28 };
     var lastD = rows[rows.length - 1].d;
@@ -534,12 +652,13 @@
     if (!S.setupDone || !V.ready) { el.innerHTML = setupCard(); return; }
     var cfg = V.cfg, h = [];
     if (!V.bought) {
+      var tp = todayPlan(); if (tp) cfg = tp.cfg;
       var st0 = E.init(cfg), lad = E.ladder(cfg, st0, 1);
-      h.push('<section class="card dec stack"><h2>Starting position</h2><p class="small muted">Before the first decision. Entry at ' + F.px(cfg.p0) + ", ladder stepping " + cfg.g + "% a month.</p>");
+      h.push('<section class="card dec stack"><h2>Not bought yet: your starting position</h2><p class="small muted">As if bought today at ' + F.px(cfg.p0) + (tp && tp.atToday ? ", the latest close" : "") + ", with the ladder rising " + cfg.g + "% a month.</p>");
       h.push('<h3><span class="n">1</span>Action</h3><ul class="lines">' + [
         { text: "Buy " + F.int(cfg.shares0) + " " + cfg.ticker + " at about " + F.px(cfg.p0) + ", which is " + F.gbp(cfg.shares0 * cfg.p0) + "." },
         { text: "Hold " + F.gbp(cfg.csh0) + " of " + cfg.cashName + " as the buffer." },
-        { text: "Place the ticket below on the day you buy, then record the purchase date and real fills under Plan settings." }].map(li).join("") + "</ul>");
+        { text: "Place the ticket below on the day you buy, then record the purchase date and real fills on the Dashboard." }].map(li).join("") + "</ul>");
       h.push('<h3><span class="n">2</span>Pot state</h3><ul class="lines">' + E.stateLines(cfg, st0, null, { p: cfg.p0 }).map(li).join("") + "</ul>");
       h.push('<h3><span class="n">3</span>Order ticket</h3>' + ticketHTML(cfg, 1, lad) + "</section>");
       el.innerHTML = h.join(""); return;
@@ -592,8 +711,8 @@
     var txt = E.ticketText(cfg, k, orders);
     return '<p class="small muted">Cancel any other ' + esc(cfg.ticker) + ' sell orders first, then place these. Your broker may keep a limit order for a limited time, so rebook the whole ladder each month.</p>' +
       '<div class="tablewrap"><table><thead><tr><th>Rung</th><th>Limit</th><th>Shares</th><th>Raises</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-      '<div class="row no-print"><button type="button" data-act="copy-ticket">Copy ticket as text</button><span class="small muted" id="copy-msg"></span></div>' +
-      '<textarea class="ticket" id="ticket-text" readonly hidden aria-label="Order ticket as plain text">' + esc(txt) + "</textarea>";
+      '<div class="row no-print"><button type="button" data-act="copy-ticket">Copy ticket as text</button><span class="small muted copy-msg"></span></div>' +
+      '<textarea class="ticket" readonly hidden aria-label="Order ticket as plain text">' + esc(txt) + "</textarea>";
   }
 
   function inputsCard(r, key, k) {
@@ -713,7 +832,7 @@
       }
       h.push("</tbody></table></div></section>");
     } else {
-      h.push('<section class="card"><h2>Decisions</h2><p class="small muted">' + (V.bought ? "No month has ended since you bought." : "Nothing yet. Record your purchase under Plan settings when you buy.") + "</p></section>");
+      h.push('<section class="card"><h2>Decisions</h2><p class="small muted">' + (V.bought ? "No month has ended since you bought." : "Nothing yet. Record your purchase on the Dashboard when you buy.") + "</p></section>");
     }
     h.push('<section class="card"><div class="card-h"><h2>Activity log</h2><span class="small muted">' + S.log.length + " entries, kept in this browser</span></div>");
     h.push(S.log.length ? '<ol class="log">' + S.log.slice(0, 100).map(function (l) { return '<li><time datetime="' + esc(l.at) + '">' + esc(whenShort(l.at)) + "</time><span>" + esc(l.text) + "</span></li>"; }).join("") + "</ol>" : '<p class="small muted">Nothing yet.</p>');
@@ -813,7 +932,7 @@
     var h = ['<section class="card stack" id="sim-card"><div class="card-h"><h2>Simulated prices: chance your rules pay every month</h2></div>'];
     if (!PM || !MP) { h.push('<p class="small muted">The price model files (model.js, data/model-params.js) are not loaded.</p></section>'); return h.join(""); }
     var sim = S.ui.sim, p = sim.parts, cfg = V.cfg;
-    h.push('<p class="small">Makes ' + sim.paths + " bitcoin price paths shaped like its history, around a power-law trend, with the falling volatility built in. Each path is turned into " + esc(cfg.ticker) + " months from your entry price of " + F.px(cfg.p0) + ", and your rules run on it exactly as on the Decision tab. Switch on any mix of the story below: they happen in turn.</p>");
+    h.push('<p class="small">Makes ' + sim.paths + " bitcoin price paths shaped like its history, around a power-law trend, with the falling volatility built in. Each path is turned into " + esc(cfg.ticker) + " months from your entry price of " + F.px(cfg.p0) + ", and your rules run on it exactly as on the This month tab. Switch on any mix of the story below: they happen in turn.</p>");
     if (V.bought && V.st.m) h.push(note("info", "This runs the whole plan as if bought today at your entry price. It does not start from where you are now."));
     h.push('<div class="form-grid">');
     h.push('<div class="field"><label for="sim-btc">Bitcoin price at purchase ($)</label><input id="sim-btc" inputmode="decimal" data-sim="btc" value="' + (sim.btc ? sim.btc : "") + '" placeholder="' + F.int(MP.last.c) + ' (latest)"><span class="help">Latest in the model: $' + F.int(MP.last.c) + " on " + esc(E.niceDate(MP.last.d)) + ", " + MP.last.multipleCurved.toFixed(2) + "× the curved trend.</span></div>");
@@ -885,7 +1004,7 @@
   function needHTML(r, target) {
     var s = r.summary, cfg = V.cfg, n = PM.needFor(s, target / 100), tot = r.bands.length, plan = r.plan;
     var items = [], h = ['<p class="small">Your plan as set pays all ' + tot + " in <strong>" + pc(s.okShare) + "</strong> of these paths. To reach <strong>" + target + "%</strong>, change one of these:</p>"];
-    if (plan && (Math.abs(plan.W - cfg.W) > 0.5 || Math.abs(plan.p0 - cfg.p0) > 1e-6 || Math.abs(plan.g - cfg.g) > 1e-9)) h.unshift(note("warn", "Plan settings have changed since this run. Run it again for figures that match."));
+    if (plan && (Math.abs(plan.W - cfg.W) > 0.5 || Math.abs(plan.p0 - cfg.p0) > 1e-6 || Math.abs(plan.g - cfg.g) > 1e-9)) h.unshift(note("warn", "Your settings have changed since this run. Run it again for figures that match."));
     var W = plan ? plan.W : cfg.W, g = plan ? plan.g : cfg.g, pot = plan ? plan.pot : potOf(S.config);
     // 1. Take less from the same pot.
     var lv = Math.floor(n.level / 10) * 10;
@@ -1067,7 +1186,7 @@
     return h.join("");
   }
 
-  /* ---------------- Plan settings ---------------- */
+  /* ---------------- Settings: the plan ---------------- */
 
   var PLAN_GROUPS = [
     { title: "Your purchase", hint: "Fill these in on the day you buy, from your real fills.", fields: [
@@ -1091,7 +1210,7 @@
 
   function renderPlan() {
     var c = session.draft || S.config, h = [], wo = workedOut(c);
-    h.push('<div class="grid two"><div class="col"><section class="card stack"><h2>' + (S.setupDone ? "Plan settings" : "Enter your plan") + "</h2>");
+    h.push('<div class="grid two"><div class="col"><section class="card stack"><h2>' + (S.setupDone ? "Your plan" : "Enter your plan") + "</h2>");
     if (!S.setupDone) h.push(note("info", "Only the monthly amount and entry price are needed to start. Everything is kept in this browser only."));
     PLAN_GROUPS.forEach(function (g) {
       h.push("<fieldset><legend>" + esc(g.title) + "</legend>" + (g.hint ? '<p class="small muted">' + esc(g.hint) + "</p>" : "") + '<div class="form-grid">');
@@ -1103,7 +1222,8 @@
     });
     h.push('<p class="err" id="plan-err" hidden></p><div class="row"><button type="button" class="primary" data-act="plan-save">Save settings</button>' + (session.draft ? '<button type="button" data-act="plan-discard">Discard changes</button>' : "") + "</div></section></div>");
     h.push('<div class="col"><section class="card" id="plan-preview">' + planPreview(c) + "</section></div></div>");
-    $("tab-plan").innerHTML = h.join("");
+    $("tab-plan").innerHTML = '<div class="stack">' + h.join("") + '<h2 class="section-h" id="your-data" tabindex="-1">Your data and privacy</h2>' + dataHTML() + "</div>";
+    checkPersist();
   }
 
   // Figures shown in grey in the empty boxes: what the dashboard will use.
@@ -1163,9 +1283,9 @@
     toast("Settings saved.");
   }
 
-  /* ---------------- Your data ---------------- */
+  /* ---------------- Your data (shown under Settings) ---------------- */
 
-  function renderData() {
+  function dataHTML() {
     var enc = store.isEncrypted(), kb = (store.bytes() / 1024).toFixed(1), h = [];
     h.push('<div class="grid halves"><div class="col">');
     h.push('<section class="card stack"><h2>Where your data is</h2>');
@@ -1195,7 +1315,9 @@
     h.push('<section class="card stack"><h2>Restore</h2><p class="small">Load a backup file from this dashboard, or a config.json from the command-line version. You will see what is in it before anything is replaced.</p><div class="row"><button type="button" data-act="import">Choose a file</button></div></section>');
     h.push('<section class="card stack"><h2>Erase from this browser</h2><p class="small">Removes your plan, history, scenarios and log from this browser. Public prices are reloaded from the site. Save a backup first if you want to keep your data.</p><div class="row"><button type="button" class="danger" data-act="wipe">Erase everything</button></div></section>');
     h.push("</div></div>");
-    $("tab-data").innerHTML = h.join("");
+    return h.join("");
+  }
+  function checkPersist() {
     if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (p) {
       var el = $("persist-line"); if (el) el.textContent = p ? "The browser has agreed to keep this data and not clear it to save space." : "The browser may clear this data if space runs low, or if you clear site data. Keep a backup.";
     }).catch(function () {}); else { var pl = $("persist-line"); if (pl) pl.textContent = "Keep a backup: the browser may clear site data."; }
@@ -1264,7 +1386,7 @@
       "<li><strong>Phase 2.</strong> Sell the monthly amount of " + C + " until the last payment.</li></ol>" +
       "<p>Rung k is at entry price × (1 + step)^k, rounded to 4 decimal places. Orders are whole shares, rounded up so each rung raises at least its amount. The ticket shows up to " + c.rungs + " rungs.</p>" +
       "<p>Reaching a limit price is not a guaranteed fill. Check your account and set the real number of rungs filled before you confirm a decision. Confirming locks the figures used.</p>" +
-      "<p>" + C + " is modelled growing at the assumed yield. Enter your real balance on the Decision tab to replace the model for that month.</p></div></section>";
+      "<p>" + C + " is modelled growing at the assumed yield. Enter your real balance on the This month tab to replace the model for that month.</p></div></section>";
   }
 
   /* ------------------------------------------------------------------ */
@@ -1290,12 +1412,14 @@
       case "confirm": saveInputs(t.getAttribute("data-key"), true); break;
       case "reopen": armed(t, "Reopen to change", function () { var k = t.getAttribute("data-key"); delete S.months[k].confirmedAt; S.ui.viewKey = k; commit("Reopened the " + E.ymName(k) + " decision to change it."); }); break;
       case "copy-ticket": {
-        var ta = $("ticket-text"), msg = $("copy-msg");
+        var root = $("tab-" + S.ui.tab), ta = root.querySelector("textarea.ticket"), msg = root.querySelector(".copy-msg");
         var fallback = function () { ta.hidden = false; ta.focus(); ta.select(); msg.textContent = "Copy it from the box below."; };
         try { navigator.clipboard.writeText(ta.value).then(function () { msg.textContent = "Copied."; S.log.unshift({ at: nowISO(), text: "Copied the order ticket." }); persist(); }, fallback); } catch (e) { fallback(); }
         break;
       }
       case "print": window.print(); break;
+      case "buy-save": saveBuy(); break;
+      case "buy-undo": armed(t, "Clear the purchase", undoBuy); break;
       case "trigger-add": {
         var inp = $("trig-new"), txt = inp && inp.value.trim();
         if (!txt) return;
@@ -1428,7 +1552,7 @@
     if (!store.isEncrypted()) return;
     saving.then(function () {
       store.lock(); S = null; V = null;
-      ["tab-overview", "tab-decision", "tab-history", "tab-whatif", "tab-plan", "tab-data", "tab-rules"].forEach(function (id) { $(id).innerHTML = ""; });
+      ["tab-overview", "tab-decision", "tab-history", "tab-whatif", "tab-plan", "tab-rules"].forEach(function (id) { $(id).innerHTML = ""; });
       $("hd-meta").innerHTML = "";
       showLock();
     });
