@@ -1217,8 +1217,12 @@
     var c = session.draft || S.config, h = [], wo = workedOut(c);
     h.push('<div class="grid two"><div class="col"><section class="card stack"><h2>' + (S.setupDone ? "Your plan" : "Enter your plan") + "</h2>");
     if (!S.setupDone) h.push(note("info", "Only the monthly amount and entry price are needed to start. Everything is kept in this browser only."));
-    PLAN_GROUPS.forEach(function (g) {
-      h.push("<fieldset><legend>" + esc(g.title) + "</legend>" + (g.hint ? '<p class="small muted">' + esc(g.hint) + "</p>" : "") + '<div class="form-grid">');
+    // The plan first; the purchase after it, because before buying its boxes
+    // are meant to be empty and read as if nothing were saved.
+    var bought = !!c.entryDate;
+    PLAN_GROUPS.slice().sort(function (a, b) { return (a.title === "Your purchase") - (b.title === "Your purchase"); }).forEach(function (g) {
+      var hint = g.title === "Your purchase" && !bought ? "Not bought yet, so these stay empty. Fill them in on the day you buy, or use the form on the Dashboard. Grey figures are what the dashboard will use until then." : g.hint;
+      h.push("<fieldset><legend>" + esc(g.title) + (g.title === "Your purchase" && !bought ? ' <span class="badge">not bought yet</span>' : "") + "</legend>" + (hint ? '<p class="small muted">' + esc(hint) + "</p>" : "") + '<div class="form-grid">');
       g.fields.forEach(function (f) {
         var v = c[f[0]], type = f[2] === "date" ? "date" : f[2] === "month" ? "month" : "text";
         h.push('<div class="field"><label for="f-' + f[0] + '">' + esc(f[1]) + '</label><input id="f-' + f[0] + '" data-cfg="' + f[0] + '" type="' + type + '"' + (f[2] === "decimal" || f[2] === "numeric" ? ' inputmode="' + f[2] + '"' : "") + ' value="' + (v == null ? "" : esc(v)) + '"' + (wo[f[0]] ? ' placeholder="' + esc(wo[f[0]]) + '"' : "") + ' autocomplete="off">' + (f[3] ? '<span class="help">' + esc(f[3]) + "</span>" : "") + "</div>");
