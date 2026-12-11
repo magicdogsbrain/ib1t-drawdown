@@ -166,10 +166,15 @@
 
   function loadPrices() {
     var file = window.IB1T_PRICES || null, cached = store.loadPrices();
-    var rows = E.mergeRows(cached && cached.rows, file && file.rows);
-    var fetched = [file && file.fetched, cached && cached.fetched].filter(Boolean).sort().pop() || "";
-    var derived = (file && file.derived) || (cached && cached.derived) || [];
-    prices = { rows: rows, fetched: fetched, source: (file && file.source) || (cached && cached.source) || "", derived: Array.isArray(derived) ? derived.filter(E.isYMD) : [] };
+    // The price file wins whenever it loaded: it can drop or correct days (a
+    // part day saved before the London close, say), and merging the cache in
+    // would keep the bad row for ever. The cache is only a fallback.
+    var useFile = !!(file && Array.isArray(file.rows) && file.rows.length);
+    var src = useFile ? file : cached;
+    var rows = E.cleanRows(src && src.rows);
+    var fetched = (src && src.fetched) || "";
+    var derived = (src && src.derived) || [];
+    prices = { rows: rows, fetched: fetched, source: (src && src.source) || "", derived: Array.isArray(derived) ? derived.filter(E.isYMD) : [] };
     if (rows.length) store.savePrices(prices);
   }
 
