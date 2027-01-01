@@ -3,13 +3,13 @@ window.IB1T_PRICES = {
  "symbol": "IB1T.L",
  "currency": "GBP",
  "source": "IB1T London quotes (Yahoo) where available; other days worked out from bitcoin's price in pounds during London hours",
- "fetched": "2026-12-31",
+ "fetched": "2027-01-01",
  "first": "2024-12-09",
  "last": "2026-12-31",
  "btcPerShare": {
   "value": 0.0000994758,
   "date": "2026-12-04",
-  "days": 4
+  "days": 3
  },
  "derived": [
   "2024-12-09",
